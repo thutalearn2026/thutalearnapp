@@ -229,6 +229,11 @@ class RouteClass {
         );
       },
     ),
+
+    GoRoute(
+      path: Routes.feedback,
+      builder: (context, state) => const FeedbackPage(),
+    ),
   ];
 }
 
@@ -271,4 +276,6 @@ class Routes {
 
   static const privacyPolicy = '/privacy-policy';
   static const termsOfUse = '/terms-of-use';
+
+  static const feedback = '/feedback';
 }

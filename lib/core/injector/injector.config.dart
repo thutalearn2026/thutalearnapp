@@ -85,8 +85,8 @@ import '../../features/profile/profile.dart' as _i315;
 import '../../features/reels/data/data_sources/remote/i_reels_client.dart'
     as _i593;
 import '../../features/reels/data/repo/i_reels_repo.dart' as _i126;
-import '../../features/reels/domain/domain.dart' as _i944;
 import '../../features/reels/domain/usecases/reels_usecase.dart' as _i1063;
+import '../../features/reels/presentation/blocs/reels/reels_bloc.dart' as _i691;
 import '../../features/reels/reels.dart' as _i732;
 import '../../features/search/data/data_sources/remote/i_search_client.dart'
     as _i24;
@@ -164,6 +164,9 @@ _i174.GetIt $initGetIt(
       config: gh<_i351.IConfig>(),
     ),
   );
+  gh.factory<_i732.ReelsRepo>(
+    () => _i126.IReelsRepo(client: gh<_i732.ReelsClient>()),
+  );
   gh.factory<_i315.ProfileClient>(
     () =>
         _i850.IProfileClient(dio: gh<_i361.Dio>(), config: gh<_i351.IConfig>()),
@@ -179,9 +182,6 @@ _i174.GetIt $initGetIt(
   );
   gh.factory<_i686.SearchRepo>(
     () => _i217.ISearchRepo(client: gh<_i686.SearchClient>()),
-  );
-  gh.factory<_i944.ReelsRepo>(
-    () => _i126.IReelsRepo(client: gh<_i944.ReelsClient>()),
   );
   gh.factory<_i178.SplashUseCase>(
     () => _i178.SplashUseCase(splashRepo: gh<_i502.SplashRepo>()),
@@ -201,9 +201,6 @@ _i174.GetIt $initGetIt(
   gh.factory<_i592.LearnRepo>(
     () => _i92.ILearnRepo(client: gh<_i592.LearnClient>()),
   );
-  gh.factory<_i1063.ReelsUseCase>(
-    () => _i1063.ReelsUseCase(reelsRepo: gh<_i944.ReelsRepo>()),
-  );
   gh.factory<_i573.AuthenticationUseCase>(
     () => _i573.AuthenticationUseCase(
       authenticationRepo: gh<_i845.AuthenticationRepo>(),
@@ -220,6 +217,9 @@ _i174.GetIt $initGetIt(
       learnUseCase: gh<_i592.LearnUseCase>(),
       downloadService: gh<_i351.ResourceDownloadService>(),
     ),
+  );
+  gh.factory<_i1063.ReelsUseCase>(
+    () => _i1063.ReelsUseCase(reelsRepo: gh<_i732.ReelsRepo>()),
   );
   gh.factory<_i996.ProfileUseCase>(
     () => _i996.ProfileUseCase(profileRepo: gh<_i315.ProfileRepo>()),
@@ -244,6 +244,9 @@ _i174.GetIt $initGetIt(
   );
   gh.factory<_i407.SavedVocabularyBloc>(
     () => _i407.SavedVocabularyBloc(learnUseCase: gh<_i592.LearnUseCase>()),
+  );
+  gh.factory<_i691.ReelsBloc>(
+    () => _i691.ReelsBloc(reelsUseCase: gh<_i732.ReelsUseCase>()),
   );
   gh.factory<_i430.AccountSetUpBloc>(
     () => _i430.AccountSetUpBloc(

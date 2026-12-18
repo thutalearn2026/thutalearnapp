@@ -418,6 +418,14 @@ class _ProfileViewState extends State<_ProfileView> {
                 );
               },
             ),
+
+            ProfileSettingTile(
+              title: 'Feedback',
+              onTap: () {
+                context.push(Routes.feedback);
+              },
+            ),
+
             if (FeatureFlags.profileVersionEnabled)
               const ProfileSettingTile(
                 title: 'Version',

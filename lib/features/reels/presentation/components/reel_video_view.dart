@@ -23,8 +23,7 @@ class ReelVideoView extends StatefulWidget {
   }
 }
 
-class _ReelVideoViewState
-    extends State<ReelVideoView> {
+class _ReelVideoViewState extends State<ReelVideoView> {
   VideoPlayerController? _videoController;
 
   Timer? _progressHideTimer;
@@ -33,6 +32,8 @@ class _ReelVideoViewState
   bool _isPlaying = false;
   bool _hasError = false;
   bool _showProgressBar = true;
+
+  int _initializationId = 0;
 
   @override
   void initState() {
@@ -45,8 +46,8 @@ class _ReelVideoViewState
 
   @override
   void didUpdateWidget(
-      ReelVideoView oldWidget,
-      ) {
+    ReelVideoView oldWidget,
+  ) {
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.reel.id != widget.reel.id) {
@@ -67,8 +68,7 @@ class _ReelVideoViewState
       _updateVolume();
     }
 
-    if (oldWidget.isActive &&
-        !widget.isActive) {
+    if (oldWidget.isActive && !widget.isActive) {
       _progressHideTimer?.cancel();
 
       _showProgressBar = false;
@@ -76,8 +76,7 @@ class _ReelVideoViewState
       _pauseVideo();
     }
 
-    if (!oldWidget.isActive &&
-        widget.isActive) {
+    if (!oldWidget.isActive && widget.isActive) {
       _showProgressBar = true;
 
       if (_videoController == null) {
@@ -89,10 +88,11 @@ class _ReelVideoViewState
   }
 
   Future<void> _initializeVideo() async {
-    if (_isInitializing ||
-        _videoController != null) {
+    if (_isInitializing || _videoController != null) {
       return;
     }
+
+    final initializationId = ++_initializationId;
 
     setState(() {
       _isInitializing = true;
@@ -100,59 +100,69 @@ class _ReelVideoViewState
       _showProgressBar = true;
     });
 
-    try {
-      final controller =
-      VideoPlayerController.networkUrl(
-        Uri.parse(widget.reel.videoUrl),
-        videoPlayerOptions:
-        VideoPlayerOptions(
-          mixWithOthers: true,
-        ),
-      );
+    for (final playbackUrl in widget.reel.playbackUrls) {
+      VideoPlayerController? controller;
 
-      controller.addListener(
-        _onVideoChanged,
-      );
+      try {
+        final uri = Uri.parse(playbackUrl);
 
-      await controller.initialize();
-      await controller.setLooping(true);
-      await controller.setVolume(
-        widget.isMuted ? 0 : 1,
-      );
+        controller = VideoPlayerController.networkUrl(
+          uri,
+          formatHint: uri.path.toLowerCase().endsWith('.m3u8')
+              ? VideoFormat.hls
+              : null,
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: true,
+          ),
+        );
 
-      if (!mounted) {
-        controller
-          ..removeListener(_onVideoChanged)
-          ..dispose();
+        controller.addListener(
+          _onVideoChanged,
+        );
+
+        await controller.initialize().timeout(
+          const Duration(seconds: 25),
+        );
+        await controller.setLooping(true);
+        await controller.setVolume(
+          widget.isMuted ? 0 : 1,
+        );
+
+        if (!mounted || initializationId != _initializationId) {
+          controller
+            ..removeListener(_onVideoChanged)
+            ..dispose();
+
+          return;
+        }
+
+        setState(() {
+          _videoController = controller;
+          _isInitializing = false;
+        });
+
+        if (widget.isActive) {
+          _scheduleProgressBarHide();
+        }
 
         return;
+      } catch (_) {
+        if (controller != null) {
+          controller
+            ..removeListener(_onVideoChanged)
+            ..dispose();
+        }
       }
-
-      setState(() {
-        _videoController = controller;
-        _isInitializing = false;
-      });
-
-      if (widget.isActive) {
-        _scheduleProgressBarHide();
-      }
-
-      // For automatic playback when the reel
-      // becomes active, uncomment:
-      //
-      // if (widget.isActive) {
-      //   await controller.play();
-      // }
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _isInitializing = false;
-        _hasError = true;
-      });
     }
+
+    if (!mounted || initializationId != _initializationId) {
+      return;
+    }
+
+    setState(() {
+      _isInitializing = false;
+      _hasError = true;
+    });
   }
 
   Future<void> _updateVolume() async {
@@ -174,8 +184,7 @@ class _ReelVideoViewState
       return;
     }
 
-    final playing =
-        controller.value.isPlaying;
+    final playing = controller.value.isPlaying;
 
     if (playing != _isPlaying) {
       setState(() {
@@ -193,8 +202,7 @@ class _ReelVideoViewState
       controller = _videoController;
     }
 
-    if (controller == null ||
-        !controller.value.isInitialized) {
+    if (controller == null || !controller.value.isInitialized) {
       return;
     }
 
@@ -203,14 +211,11 @@ class _ReelVideoViewState
       return;
     }
 
-    final position =
-        controller.value.position;
+    final position = controller.value.position;
 
-    final duration =
-        controller.value.duration;
+    final duration = controller.value.duration;
 
-    if (duration > Duration.zero &&
-        position >= duration) {
+    if (duration > Duration.zero && position >= duration) {
       await controller.seekTo(
         Duration.zero,
       );
@@ -235,23 +240,19 @@ class _ReelVideoViewState
   }
 
   Future<void> _seekBy(
-      Duration difference,
-      ) async {
+    Duration difference,
+  ) async {
     final controller = _videoController;
 
-    if (controller == null ||
-        !controller.value.isInitialized) {
+    if (controller == null || !controller.value.isInitialized) {
       return;
     }
 
-    final currentPosition =
-        controller.value.position;
+    final currentPosition = controller.value.position;
 
-    final duration =
-        controller.value.duration;
+    final duration = controller.value.duration;
 
-    var targetPosition =
-        currentPosition + difference;
+    var targetPosition = currentPosition + difference;
 
     if (targetPosition < Duration.zero) {
       targetPosition = Duration.zero;
@@ -285,9 +286,8 @@ class _ReelVideoViewState
 
     _progressHideTimer = Timer(
       const Duration(seconds: 2),
-          () {
-        if (!mounted ||
-            !_showProgressBar) {
+      () {
+        if (!mounted || !_showProgressBar) {
           return;
         }
 
@@ -301,13 +301,14 @@ class _ReelVideoViewState
   Future<void> _pauseVideo() async {
     final controller = _videoController;
 
-    if (controller != null &&
-        controller.value.isPlaying) {
+    if (controller != null && controller.value.isPlaying) {
       await controller.pause();
     }
   }
 
   void _releaseController() {
+    _initializationId++;
+
     final controller = _videoController;
 
     if (controller != null) {
@@ -317,6 +318,7 @@ class _ReelVideoViewState
     }
 
     _videoController = null;
+    _isInitializing = false;
     _isPlaying = false;
   }
 
@@ -334,8 +336,7 @@ class _ReelVideoViewState
     return LayoutBuilder(
       builder: (context, constraints) {
         return Listener(
-          behavior:
-          HitTestBehavior.translucent,
+          behavior: HitTestBehavior.translucent,
           onPointerDown: (_) {
             _onInteractionStarted();
           },
@@ -356,10 +357,8 @@ class _ReelVideoViewState
             // right = forward 5 seconds
             onDoubleTapDown: (details) {
               _handleDoubleTap(
-                tapPosition:
-                details.localPosition.dx,
-                videoWidth:
-                constraints.maxWidth,
+                tapPosition: details.localPosition.dx,
+                videoWidth: constraints.maxWidth,
               );
             },
             child: Stack(
@@ -369,20 +368,16 @@ class _ReelVideoViewState
 
                 const _ReelDarkGradient(),
 
-                if (!_isPlaying &&
-                    !_isInitializing &&
-                    !_hasError)
+                if (!_isPlaying && !_isInitializing && !_hasError)
                   Center(
                     child: _ReelPlayButton(
-                      onPressed:
-                      _togglePlayback,
+                      onPressed: _togglePlayback,
                     ),
                   ),
 
                 if (_isInitializing)
                   const Center(
-                    child:
-                    CircularProgressIndicator(
+                    child: CircularProgressIndicator(
                       color: Colors.white,
                       strokeWidth: 2.5,
                     ),
@@ -390,13 +385,11 @@ class _ReelVideoViewState
 
                 if (_hasError)
                   _ReelErrorView(
-                    onRetry:
-                    _initializeVideo,
+                    onRetry: _initializeVideo,
                   ),
 
                 if (_videoController != null &&
-                    _videoController!
-                        .value.isInitialized)
+                    _videoController!.value.isInitialized)
                   Positioned(
                     left: 18,
                     right: 18,
@@ -405,36 +398,26 @@ class _ReelVideoViewState
                     // bottom navigation.
                     bottom: 104,
                     child: IgnorePointer(
-                      ignoring:
-                      !_showProgressBar,
+                      ignoring: !_showProgressBar,
                       child: AnimatedSlide(
-                        duration:
-                        const Duration(
+                        duration: const Duration(
                           milliseconds: 220,
                         ),
                         curve: Curves.easeOut,
-                        offset:
-                        _showProgressBar
+                        offset: _showProgressBar
                             ? Offset.zero
                             : const Offset(
-                          0,
-                          0.35,
-                        ),
+                                0,
+                                0.35,
+                              ),
                         child: AnimatedOpacity(
-                          duration:
-                          const Duration(
+                          duration: const Duration(
                             milliseconds: 220,
                           ),
-                          curve:
-                          Curves.easeOut,
-                          opacity:
-                          _showProgressBar
-                              ? 1
-                              : 0,
-                          child:
-                          _SimpleReelProgressBar(
-                            controller:
-                            _videoController!,
+                          curve: Curves.easeOut,
+                          opacity: _showProgressBar ? 1 : 0,
+                          child: _SimpleReelProgressBar(
+                            controller: _videoController!,
                           ),
                         ),
                       ),
@@ -451,10 +434,8 @@ class _ReelVideoViewState
   Widget _buildVideoBackground() {
     final controller = _videoController;
 
-    if (controller != null &&
-        controller.value.isInitialized) {
-      final videoSize =
-          controller.value.size;
+    if (controller != null && controller.value.isInitialized) {
+      final videoSize = controller.value.size;
 
       return ColoredBox(
         color: Colors.black,
@@ -472,11 +453,9 @@ class _ReelVideoViewState
       );
     }
 
-    final thumbnail =
-    widget.reel.thumbnailUrl?.trim();
+    final thumbnail = widget.reel.thumbnailUrl?.trim();
 
-    if (thumbnail != null &&
-        thumbnail.isNotEmpty) {
+    if (thumbnail != null && thumbnail.isNotEmpty) {
       return TtNetworkImage(
         imageUrl: thumbnail,
       );
@@ -505,8 +484,7 @@ class _ReelVideoViewState
   }
 }
 
-class _SimpleReelProgressBar
-    extends StatelessWidget {
+class _SimpleReelProgressBar extends StatelessWidget {
   final VideoPlayerController controller;
 
   const _SimpleReelProgressBar({
@@ -515,8 +493,7 @@ class _SimpleReelProgressBar
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<
-        VideoPlayerValue>(
+    return ValueListenableBuilder<VideoPlayerValue>(
       valueListenable: controller,
       builder: (context, value, child) {
         return Column(
@@ -529,8 +506,7 @@ class _SimpleReelProgressBar
                     value.position,
                   ),
                   fontSize: 12,
-                  fontWeight:
-                  FontWeight.w500,
+                  fontWeight: FontWeight.w500,
                   color: Colors.white,
                 ),
                 const Spacer(),
@@ -539,8 +515,7 @@ class _SimpleReelProgressBar
                     value.duration,
                   ),
                   fontSize: 12,
-                  fontWeight:
-                  FontWeight.w500,
+                  fontWeight: FontWeight.w500,
                   color: Colors.white,
                 ),
               ],
@@ -551,20 +526,15 @@ class _SimpleReelProgressBar
               child: VideoProgressIndicator(
                 controller,
                 allowScrubbing: true,
-                padding:
-                const EdgeInsets.symmetric(
+                padding: const EdgeInsets.symmetric(
                   vertical: 7,
                 ),
-                colors:
-                VideoProgressColors(
-                  playedColor:
-                  ColorUtils.secondaryColor,
-                  bufferedColor:
-                  Colors.white.withValues(
+                colors: VideoProgressColors(
+                  playedColor: ColorUtils.secondaryColor,
+                  bufferedColor: Colors.white.withValues(
                     alpha: 0.55,
                   ),
-                  backgroundColor:
-                  Colors.white.withValues(
+                  backgroundColor: Colors.white.withValues(
                     alpha: 0.30,
                   ),
                 ),
@@ -577,19 +547,15 @@ class _SimpleReelProgressBar
   }
 
   String _formatDuration(
-      Duration duration,
-      ) {
-    final totalSeconds =
-        duration.inSeconds;
+    Duration duration,
+  ) {
+    final totalSeconds = duration.inSeconds;
 
-    final hours =
-        totalSeconds ~/ 3600;
+    final hours = totalSeconds ~/ 3600;
 
-    final minutes =
-        (totalSeconds % 3600) ~/ 60;
+    final minutes = (totalSeconds % 3600) ~/ 60;
 
-    final seconds =
-        totalSeconds % 60;
+    final seconds = totalSeconds % 60;
 
     if (hours > 0) {
       return '$hours:'
@@ -602,8 +568,7 @@ class _SimpleReelProgressBar
   }
 }
 
-class _ReelPlayButton
-    extends StatelessWidget {
+class _ReelPlayButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   const _ReelPlayButton({
@@ -622,8 +587,7 @@ class _ReelPlayButton
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color:
-              Colors.black.withValues(
+              color: Colors.black.withValues(
                 alpha: 0.20,
               ),
               blurRadius: 20,
@@ -641,8 +605,7 @@ class _ReelPlayButton
   }
 }
 
-class _ReelDarkGradient
-    extends StatelessWidget {
+class _ReelDarkGradient extends StatelessWidget {
   const _ReelDarkGradient();
 
   @override
@@ -672,8 +635,7 @@ class _ReelDarkGradient
   }
 }
 
-class _ReelErrorView
-    extends StatelessWidget {
+class _ReelErrorView extends StatelessWidget {
   final VoidCallback onRetry;
 
   const _ReelErrorView({
@@ -690,8 +652,7 @@ class _ReelErrorView
           color: Colors.black.withValues(
             alpha: 0.55,
           ),
-          borderRadius:
-          BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -714,10 +675,8 @@ class _ReelErrorView
               child: const TtText(
                 'Try Again',
                 fontSize: 14,
-                fontWeight:
-                FontWeight.w500,
-                color:
-                ColorUtils.secondaryColor,
+                fontWeight: FontWeight.w500,
+                color: ColorUtils.secondaryColor,
               ),
             ),
           ],

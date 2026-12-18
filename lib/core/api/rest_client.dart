@@ -170,4 +170,7 @@ abstract class RestClient {
 
   @GET('word-of-the-day')
   Future<WordOfTheDayResponse> getWordOfTheDay();
+
+  @GET('reels')
+  Future<ReelsResponse> getReels();
 }

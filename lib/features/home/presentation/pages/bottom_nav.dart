@@ -6,6 +6,7 @@ import 'package:thuta_learn/core/core.dart';
 import 'package:thuta_learn/features/home/home.dart';
 import 'package:thuta_learn/features/learn/learn.dart';
 import 'package:thuta_learn/features/profile/profile.dart';
+import 'package:thuta_learn/features/reels/reels.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({
@@ -29,7 +30,7 @@ class _BottomNavState extends State<BottomNav>
     super.initState();
 
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
     );
 
@@ -74,9 +75,9 @@ class _BottomNavState extends State<BottomNav>
                 },
               ),
               const LearnPage(),
-              // ReelsPage(
-              //   isActive: _currentIndex == 2,
-              // ),
+              ReelsPage(
+                isActive: _currentIndex == 2,
+              ),
               const ProfilePage(),
             ],
           ),
@@ -198,13 +199,12 @@ class BottomNavSectionView extends StatelessWidget {
                         ),
                         text: 'Learn',
                       ),
-                      // Tab(
-                      //   icon: Icon(
-                      //     Icons
-                      //         .smart_display_outlined,
-                      //   ),
-                      //   text: 'Reels',
-                      // ),
+                      Tab(
+                        icon: Icon(
+                          Icons.smart_display_outlined,
+                        ),
+                        text: 'Reels',
+                      ),
                       Tab(
                         icon: Icon(
                           Icons.person_outline,
