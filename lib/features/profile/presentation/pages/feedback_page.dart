@@ -65,7 +65,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
           padding: const EdgeInsets.fromLTRB(15, 28, 15, 32),
           child: Align(
             alignment: Alignment.topCenter,
