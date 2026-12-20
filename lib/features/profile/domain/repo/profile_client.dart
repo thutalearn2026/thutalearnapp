@@ -1,5 +1,4 @@
-import 'package:thuta_learn/features/profile/data/models/change_password_model.dart';
-import 'package:thuta_learn/features/profile/data/models/profile_model.dart';
+import 'package:thuta_learn/features/profile/data/models/models.dart';
 
 abstract class ProfileClient {
   Future<ProfileResponse> getProfile();
@@ -11,6 +10,10 @@ abstract class ProfileClient {
   });
 
   Future<ChangePasswordResponse> changePassword(
-    ChangePasswordRequest request,
-  );
+      ChangePasswordRequest request,
+      );
+
+  Future<FeedbackResponse> submitFeedback({
+    required String message,
+  });
 }

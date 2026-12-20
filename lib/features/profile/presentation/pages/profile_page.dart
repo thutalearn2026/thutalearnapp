@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:thuta_learn/core/core.dart';
-import 'package:thuta_learn/features/authentication/authentication.dart';
 import 'package:thuta_learn/features/profile/profile.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -30,9 +30,6 @@ class ProfilePage extends StatelessWidget {
           }
 
           if (state.status == LogoutStatus.success) {
-            // Do not show a snackbar immediately before
-            // navigating because it can cause duplicate
-            // SnackBar Hero errors.
             context.go(Routes.login);
           }
         },
@@ -40,7 +37,6 @@ class ProfilePage extends StatelessWidget {
           return Stack(
             children: [
               const _ProfileView(),
-
               if (state.isLoading)
                 const Positioned.fill(
                   child: _LogoutLoadingOverlay(),
@@ -102,9 +98,17 @@ class _ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<_ProfileView> {
-  bool _appSoundEnabled = false;
-  bool _notificationsEnabled = true;
-  bool _studyReminderEnabled = true;
+  static final Uri _accountDeletionUri = Uri.parse(
+    'https://thutalearn.com/account-deletion',
+  );
+
+  late final Future<PackageInfo> _packageInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _packageInfo = PackageInfo.fromPlatform();
+  }
 
   void _showLogoutDialog() {
     final logoutBloc = context.read<LogoutBloc>();
@@ -114,17 +118,11 @@ class _ProfileViewState extends State<_ProfileView> {
     context.showTtAnimatedDialog<void>(
       dialog: ProfileLogoutDialog(
         onContinue: () {
-          logoutBloc.add(
-            OnLogout(),
-          );
+          logoutBloc.add(OnLogout());
         },
       ),
     );
   }
-
-  static final Uri _accountDeletionUri = Uri.parse(
-    'https://thutalearn.com/account-deletion',
-  );
 
   Future<void> _showDeleteAccountDialog() async {
     final confirmed = await context.showTtAnimatedDialog<bool>(
@@ -132,9 +130,7 @@ class _ProfileViewState extends State<_ProfileView> {
       dialog: const ProfileAccountDeletionConfirmationDialog(),
     );
 
-    if (!mounted || confirmed != true) {
-      return;
-    }
+    if (!mounted || confirmed != true) return;
 
     await context.showTtAnimatedDialog<void>(
       barrierDismissible: false,
@@ -158,9 +154,7 @@ class _ProfileViewState extends State<_ProfileView> {
         );
       }
     } catch (_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       context.showSnackBar(
         'Unable to open the account deletion page.',
@@ -174,13 +168,13 @@ class _ProfileViewState extends State<_ProfileView> {
 
     if (profileBloc.state.isRefreshing) {
       await profileBloc.stream.firstWhere(
-        (state) => !state.isRefreshing,
+            (state) => !state.isRefreshing,
       );
       return;
     }
 
     final refreshCompleted = profileBloc.stream.firstWhere(
-      (state) {
+          (state) {
         return !state.isRefreshing &&
             (state.status == ProfileStatus.success ||
                 state.status == ProfileStatus.failure);
@@ -188,8 +182,23 @@ class _ProfileViewState extends State<_ProfileView> {
     );
 
     profileBloc.add(OnGetProfile());
-
     await refreshCompleted;
+  }
+
+  Future<void> _editProfile(ProfileModel profile) async {
+    final updatedProfile = await context.push<ProfileModel>(
+      Routes.editProfile,
+      extra: profile,
+    );
+
+    if (!mounted || updatedProfile == null) return;
+
+    context.read<ProfileBloc>().add(OnGetProfile());
+
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+
+    if (!mounted) return;
+    context.showSnackBar('Profile updated successfully.');
   }
 
   @override
@@ -210,7 +219,9 @@ class _ProfileViewState extends State<_ProfileView> {
         );
       },
       builder: (context, state) {
-        if (state.isLoading && state.profile == null) {
+        final profile = state.profile;
+
+        if (state.isLoading && profile == null) {
           return const Scaffold(
             backgroundColor: ColorUtils.scaffoldBackgroundColor,
             body: Center(
@@ -221,18 +232,12 @@ class _ProfileViewState extends State<_ProfileView> {
           );
         }
 
-        if (state.status == ProfileStatus.failure && state.profile == null) {
+        if (state.status == ProfileStatus.failure && profile == null) {
           return _ProfileErrorView(
             message: state.message ?? 'Unable to load your profile.',
-            onRetry: () {
-              context.read<ProfileBloc>().add(
-                OnGetProfile(),
-              );
-            },
+            onRetry: () => context.read<ProfileBloc>().add(OnGetProfile()),
           );
         }
-
-        final profile = state.profile;
 
         if (profile == null) {
           return const Scaffold(
@@ -250,8 +255,7 @@ class _ProfileViewState extends State<_ProfileView> {
                 onRefresh: _refreshProfile,
                 child: _buildProfileContent(profile),
               ),
-
-              if (state.isRefreshing && state.profile != null)
+              if (state.isRefreshing)
                 const Positioned(
                   top: 0,
                   left: 0,
@@ -276,171 +280,40 @@ class _ProfileViewState extends State<_ProfileView> {
       children: [
         ProfileHeaderSectionView(
           profile: profile,
-          onEdit: () async {
-            final updatedProfile = await context.push<ProfileModel>(
-              Routes.editProfile,
-              extra: profile,
-            );
-
-            if (!mounted || updatedProfile == null) {
-              return;
-            }
-
-            context.read<ProfileBloc>().add(
-              OnGetProfile(),
-            );
-
-            // Wait for the Edit Profile route transition to finish.
-            await Future<void>.delayed(
-              const Duration(milliseconds: 350),
-            );
-
-            if (!mounted) return;
-
-            context.showSnackBar(
-              'Profile updated successfully.',
-            );
-          },
+          onEdit: () => _editProfile(profile),
         ),
         14.gh,
-
-        // Certificates
-        // ProfileSettingsCard(
-        //   children: [
-        //     ProfileSettingTile(
-        //       title: 'Get your certificates',
-        //       trailing: const _CountBadge(count: 1),
-        //       onTap: () {
-        //         context.push(Routes.certificates);
-        //       },
-        //     ),
-        //   ],
-        // ),
-        // 14.gh,
-
-        // Learning information
         ProfileSettingsCard(
           children: [
             if (FeatureFlags.learningProgressEnabled)
               ProfileSettingTile(
                 title: 'Learning Progress',
-                onTap: () {
-                  context.push(Routes.learningProgress);
-                },
+                onTap: () => context.push(Routes.learningProgress),
               ),
             ProfileSettingTile(
               title: 'Saved Vocabulary',
-              onTap: () {
-                context.push(Routes.savedVocabulary);
-              },
+              onTap: () => context.push(Routes.savedVocabulary),
             ),
           ],
         ),
         14.gh,
-
-        // Application settings
-        // ProfileSettingsCard(
-        //   children: [
-        //     ProfileSettingTile(
-        //       title: 'App Language',
-        //       trailing: const TtText(
-        //         'English',
-        //         fontSize: 14,
-        //         color: ColorUtils.greyTextColor,
-        //       ),
-        //       onTap: () {
-        //         // Open the language selection sheet later.
-        //       },
-        //     ),
-        //     ProfileSettingTile(
-        //       title: 'App Sound',
-        //       showArrow: false,
-        //       trailing: _ProfileSwitch(
-        //         value: _appSoundEnabled,
-        //         onChanged: (value) {
-        //           setState(() {
-        //             _appSoundEnabled = value;
-        //           });
-        //         },
-        //       ),
-        //     ),
-        //     ProfileSettingTile(
-        //       title: 'Notification',
-        //       showArrow: false,
-        //       trailing: _ProfileSwitch(
-        //         value: _notificationsEnabled,
-        //         onChanged: (value) {
-        //           setState(() {
-        //             _notificationsEnabled = value;
-        //           });
-        //         },
-        //       ),
-        //     ),
-        //     ProfileSettingTile(
-        //       title: 'Study Reminder',
-        //       showArrow: false,
-        //       trailing: _ProfileSwitch(
-        //         value: _studyReminderEnabled,
-        //         onChanged: (value) {
-        //           setState(() {
-        //             _studyReminderEnabled = value;
-        //           });
-        //         },
-        //       ),
-        //     ),
-        //   ],
-        // ),
-        // 14.gh,
-
-        // Legal and support information
         ProfileSettingsCard(
           children: [
-            // ProfileSettingTile(
-            //   title: 'Contact Us',
-            //   onTap: () {
-            //     // Open Contact Us page later.
-            //   },
-            // ),
             ProfileSettingTile(
               title: 'Privacy Policy',
-              onTap: () {
-                context.push(
-                  Routes.privacyPolicy,
-                );
-              },
+              onTap: () => context.push(Routes.privacyPolicy),
             ),
-
             ProfileSettingTile(
               title: 'Terms of Use',
-              onTap: () {
-                context.push(
-                  Routes.termsOfUse,
-                );
-              },
+              onTap: () => context.push(Routes.termsOfUse),
             ),
-
             ProfileSettingTile(
               title: 'Feedback',
-              onTap: () {
-                context.push(Routes.feedback);
-              },
+              onTap: () => context.push(Routes.feedback),
             ),
-
-            if (FeatureFlags.profileVersionEnabled)
-              const ProfileSettingTile(
-                title: 'Version',
-                showArrow: false,
-                trailing: TtText(
-                  '1.0.0',
-                  fontSize: 14,
-                  color: ColorUtils.greyTextColor,
-                ),
-              ),
           ],
         ),
         14.gh,
-
-        // Account actions
         ProfileSettingsCard(
           children: [
             ProfileSettingTile(
@@ -454,6 +327,37 @@ class _ProfileViewState extends State<_ProfileView> {
               onTap: _showDeleteAccountDialog,
             ),
           ],
+        ),
+        FutureBuilder<PackageInfo>(
+          future: _packageInfo,
+          builder: (context, snapshot) {
+            final version = snapshot.data?.version.trim();
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (version != null && version.isNotEmpty) ...[
+                    TtText(
+                      'Version $version',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: ColorUtils.greyTextColor,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  TtText(
+                    '© ${DateTime.now().year} ThuTa Learn. All rights reserved.',
+                    fontSize: 12,
+                    color: ColorUtils.greyTextColor,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -514,55 +418,6 @@ class _ProfileErrorView extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CountBadge extends StatelessWidget {
-  final int count;
-
-  const _CountBadge({
-    required this.count,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 25,
-      height: 25,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: ColorUtils.secondaryColor,
-        shape: BoxShape.circle,
-      ),
-      child: TtText(
-        '$count',
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
-      ),
-    );
-  }
-}
-
-class _ProfileSwitch extends StatelessWidget {
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  const _ProfileSwitch({
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Switch.adaptive(
-      value: value,
-      activeThumbColor: Colors.white,
-      activeTrackColor: ColorUtils.secondaryColor,
-      inactiveThumbColor: Colors.white,
-      inactiveTrackColor: const Color(0xFFE2E6EC),
-      onChanged: onChanged,
     );
   }
 }

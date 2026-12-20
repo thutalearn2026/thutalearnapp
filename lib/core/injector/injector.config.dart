@@ -75,6 +75,8 @@ import '../../features/profile/presentation/blocs/change_password/change_passwor
     as _i393;
 import '../../features/profile/presentation/blocs/edit_profile/edit_profile_bloc.dart'
     as _i1033;
+import '../../features/profile/presentation/blocs/feedback/feedback_bloc.dart'
+    as _i726;
 import '../../features/profile/presentation/blocs/logout/logout_bloc.dart'
     as _i987;
 import '../../features/profile/presentation/blocs/profile/profile_bloc.dart'
@@ -278,6 +280,9 @@ _i174.GetIt $initGetIt(
   );
   gh.factory<_i1033.EditProfileBloc>(
     () => _i1033.EditProfileBloc(profileUseCase: gh<_i315.ProfileUseCase>()),
+  );
+  gh.factory<_i726.FeedbackBloc>(
+    () => _i726.FeedbackBloc(profileUseCase: gh<_i996.ProfileUseCase>()),
   );
   gh.factory<_i349.ProfileBloc>(
     () => _i349.ProfileBloc(profileUseCase: gh<_i315.ProfileUseCase>()),

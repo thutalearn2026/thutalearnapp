@@ -10,10 +10,7 @@ class IProfileClient implements ProfileClient {
   IProfileClient({
     required Dio dio,
     required IConfig config,
-  }) : client = RestClient(
-         dio,
-         baseUrl: config.baseUrl,
-       );
+  }) : client = RestClient(dio, baseUrl: config.baseUrl);
 
   @override
   Future<ProfileResponse> getProfile() {
@@ -32,17 +29,20 @@ class IProfileClient implements ProfileClient {
       photo = await MultipartFile.fromFile(photoPath);
     }
 
-    return client.updateProfile(
-      name,
-      email,
-      photo,
-    );
+    return client.updateProfile(name, email, photo);
   }
 
   @override
   Future<ChangePasswordResponse> changePassword(
-    ChangePasswordRequest request,
-  ) {
+      ChangePasswordRequest request,
+      ) {
     return client.changePassword(request);
+  }
+
+  @override
+  Future<FeedbackResponse> submitFeedback({
+    required String message,
+  }) {
+    return client.submitFeedback(message);
   }
 }

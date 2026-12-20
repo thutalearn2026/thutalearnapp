@@ -1,17 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:retrofit/retrofit.dart';
-import 'package:thuta_learn/features/authentication/data/models/register_request.dart';
-import 'package:thuta_learn/features/authentication/data/models/register_response.dart';
-import 'package:thuta_learn/features/authentication/data/models/login_request.dart';
-import 'package:thuta_learn/features/authentication/data/models/login_response.dart';
-import 'package:thuta_learn/features/authentication/data/models/forgot_password_request.dart';
-import 'package:thuta_learn/features/profile/data/models/profile_model.dart';
-import 'package:thuta_learn/features/authentication/data/models/onboarding_option_model.dart';
-import 'package:thuta_learn/features/authentication/data/models/onboarding_preference_model.dart';
-import 'package:thuta_learn/features/profile/data/models/change_password_model.dart';
-import 'package:thuta_learn/features/learn/data/models/course_model.dart';
-
-import '../../features/features.dart';
+import 'package:thuta_learn/features/features.dart';
 
 part 'rest_client.g.dart';
 
@@ -63,6 +52,12 @@ abstract class RestClient {
     @Part(name: 'name') String name,
     @Part(name: 'email') String email,
     @Part(name: 'photo') MultipartFile? photo,
+  );
+
+  @POST('feedback')
+  @MultiPart()
+  Future<FeedbackResponse> submitFeedback(
+    @Part(name: 'message') String message,
   );
 
   @GET('onboarding-options')

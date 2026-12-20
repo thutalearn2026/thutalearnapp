@@ -44,4 +44,10 @@ class ProfileUseCase {
   Future<ProfileModel?> getCachedProfile() {
     return profileRepo.getCachedProfile();
   }
+
+  Future<Either<Failure, FeedbackResponse>> submitFeedback({
+    required String message,
+  }) {
+    return profileRepo.submitFeedback(message: message);
+  }
 }

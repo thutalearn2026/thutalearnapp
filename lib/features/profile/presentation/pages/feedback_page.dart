@@ -1,15 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:thuta_learn/core/extension/tt_animated_dialog.dart';
+import 'package:thuta_learn/core/injector/injector.dart';
 import 'package:thuta_learn/core/utils/color_utils.dart';
+import 'package:thuta_learn/features/profile/presentation/blocs/blocs.dart';
 
-class FeedbackPage extends StatefulWidget {
+class FeedbackPage extends StatelessWidget {
   const FeedbackPage({super.key});
 
   @override
-  State<FeedbackPage> createState() => _FeedbackPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => getIt<FeedbackBloc>(),
+      child: const _FeedbackView(),
+    );
+  }
 }
 
-class _FeedbackPageState extends State<FeedbackPage> {
+class _FeedbackView extends StatefulWidget {
+  const _FeedbackView();
+
+  @override
+  State<_FeedbackView> createState() => _FeedbackViewState();
+}
+
+class _FeedbackViewState extends State<_FeedbackView> {
   final _formKey = GlobalKey<FormState>();
+  final _messageController = TextEditingController();
 
   static const _background = Color(0xFFF4F5F6);
   static const _navy = ColorUtils.primaryColor;
@@ -18,22 +35,77 @@ class _FeedbackPageState extends State<FeedbackPage> {
     borderSide: BorderSide(color: Color(0xFFCCD5E0)),
   );
 
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
   void _submit() {
+    final bloc = context.read<FeedbackBloc>();
+
+    if (bloc.state.isSubmitting) return;
     if (_formKey.currentState?.validate() != true) return;
 
     FocusScope.of(context).unfocus();
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Feedback submission is not available yet.'),
-        ),
-      );
+    bloc.add(
+      OnSubmitFeedback(message: _messageController.text.trim()),
+    );
+  }
+
+  Future<void> _onFeedbackStateChanged(
+      BuildContext context,
+      FeedbackState state,
+      ) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (state.status == FeedbackStatus.failure) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              state.errorMessage ?? 'Unable to submit feedback. Please try again.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    if (state.status != FeedbackStatus.success) return;
+
+    final feedbackRoute = ModalRoute.of(context);
+    if (feedbackRoute?.isCurrent != true) return;
+
+    messenger.hideCurrentSnackBar();
+    _messageController.clear();
+
+    await context.showTtAnimatedDialog<void>(
+      barrierDismissible: false,
+      dialog: const _FeedbackThankYouDialog(),
+    );
+
+    if (!context.mounted || feedbackRoute?.isCurrent != true) return;
+
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    return BlocConsumer<FeedbackBloc, FeedbackState>(
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: _onFeedbackStateChanged,
+      builder: (context, state) {
+        return _buildPage(context, isSubmitting: state.isSubmitting);
+      },
+    );
+  }
+
+  Widget _buildPage(
+      BuildContext context, {
+        required bool isSubmitting,
+      }) {
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
@@ -138,6 +210,8 @@ class _FeedbackPageState extends State<FeedbackPage> {
                           Semantics(
                             label: 'Your feedback',
                             child: TextFormField(
+                              controller: _messageController,
+                              readOnly: isSubmitting,
                               minLines: 7,
                               maxLines: 7,
                               keyboardType: TextInputType.multiline,
@@ -179,6 +253,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF1D3759),
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFF1D3759),
                         minimumSize: const Size.fromHeight(50),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -188,8 +263,17 @@ class _FeedbackPageState extends State<FeedbackPage> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      onPressed: _submit,
-                      child: const Text(
+                      onPressed: isSubmitting ? null : _submit,
+                      child: isSubmitting
+                          ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                          semanticsLabel: 'Submitting feedback',
+                        ),
+                      )
+                          : const Text(
                         'Submit Feedback',
                         style: TextStyle(
                           fontSize: 16,
@@ -202,6 +286,83 @@ class _FeedbackPageState extends State<FeedbackPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedbackThankYouDialog extends StatelessWidget {
+  const _FeedbackThankYouDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      elevation: 0,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      constraints: const BoxConstraints(maxWidth: 360),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircleAvatar(
+              radius: 31,
+              backgroundColor: ColorUtils.secondaryBackgroundColor,
+              child: Icon(
+                Icons.check_rounded,
+                color: ColorUtils.secondaryColor,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Thank you!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ColorUtils.primaryColor,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Your feedback has been submitted.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: ColorUtils.greyTextColor,
+                fontSize: 14,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: ColorUtils.primaryColor,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text(
+                  'Done',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

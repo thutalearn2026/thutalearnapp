@@ -18,102 +18,60 @@ class IProfileRepo implements ProfileRepo {
   }
 
   @override
-  Future<Either<Failure, ProfileResponse>>
-  getProfile() async {
-    try {
+  Future<Either<Failure, ProfileResponse>> getProfile() {
+    return _request(() async {
       final response = await client.getProfile();
-
-      // Keep Hive synchronized with GET /profile.
-      await ProfileCacheBox.save(
-        response.data,
-      );
-
-      return Right(response);
-    } on DioException catch (error) {
-      if (checkConnectionFailure(error)) {
-        return Left(ConnectionFailure());
-      }
-
-      return Left(
-        ServerFailure(
-          e: getApiErrorMessage(error),
-        ),
-      );
-    } catch (error) {
-      return Left(
-        ServerFailure(
-          e: error.toString(),
-        ),
-      );
-    }
+      await ProfileCacheBox.save(response.data);
+      return response;
+    });
   }
 
   @override
-  Future<Either<Failure, UpdateProfileResponse>>
-  updateProfile({
+  Future<Either<Failure, UpdateProfileResponse>> updateProfile({
     required String name,
     required String email,
     String? photoPath,
-  }) async {
-    try {
+  }) {
+    return _request(() async {
       final response = await client.updateProfile(
         name: name,
         email: email,
         photoPath: photoPath,
       );
 
-      // Update Hive immediately after PUT /profile succeeds.
-      await ProfileCacheBox.save(
-        response.data,
-      );
-
-      return Right(response);
-    } on DioException catch (error) {
-      if (checkConnectionFailure(error)) {
-        return Left(ConnectionFailure());
-      }
-
-      return Left(
-        ServerFailure(
-          e: getApiErrorMessage(error),
-        ),
-      );
-    } catch (error) {
-      return Left(
-        ServerFailure(
-          e: error.toString(),
-        ),
-      );
-    }
+      await ProfileCacheBox.save(response.data);
+      return response;
+    });
   }
 
   @override
-  Future<Either<Failure, ChangePasswordResponse>>
-  changePassword(
-      ChangePasswordRequest request,
-      ) async {
-    try {
-      final response = await client.changePassword(
-        request,
-      );
+  Future<Either<Failure, ChangePasswordResponse>> changePassword(
+    ChangePasswordRequest request,
+  ) {
+    return _request(() => client.changePassword(request));
+  }
 
+  @override
+  Future<Either<Failure, FeedbackResponse>> submitFeedback({
+    required String message,
+  }) {
+    return _request(() => client.submitFeedback(message: message));
+  }
+
+  Future<Either<Failure, T>> _request<T>(
+    Future<T> Function() request,
+  ) async {
+    try {
+      final response = await request();
       return Right(response);
     } on DioException catch (error) {
       if (checkConnectionFailure(error)) {
         return Left(ConnectionFailure());
       }
 
-      return Left(
-        ServerFailure(
-          e: getApiErrorMessage(error),
-        ),
-      );
+      return Left(ServerFailure(e: getApiErrorMessage(error)));
     } catch (error) {
-      return Left(
-        ServerFailure(
-          e: error.toString(),
-        ),
-      );
+      return Left(ServerFailure(e: error.toString()));
     }
   }
 }
